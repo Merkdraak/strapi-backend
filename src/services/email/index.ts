@@ -74,6 +74,19 @@ export async function emailServiceSend(strapi: Core.Strapi, payload: Omit<MailPa
 /** Every form submission notifies this inbox with the filled-in data. */
 export const FORM_TEAM_INBOX = "info@merkdraak.nl";
 
+function validStaffEmail(value: unknown) {
+  const email = String(value ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "";
+  return email;
+}
+
+function teamRecipients(extra?: string) {
+  const list = [FORM_TEAM_INBOX];
+  const extraEmail = validStaffEmail(extra);
+  if (extraEmail && !list.includes(extraEmail)) list.push(extraEmail);
+  return list;
+}
+
 export async function sendFormEmails(
   strapi: Core.Strapi,
   input: {
@@ -84,19 +97,22 @@ export async function sendFormEmails(
   },
 ) {
   const settings = await loadEmailSettings(strapi);
-  // Always: team mail with form data → info@ (ignores per-form overrides).
-  const staffTo = FORM_TEAM_INBOX;
-  const team = await (async () => {
-    const mail = renderTeamMail(settings, input.ctx);
-    const result = await emailServiceSend(strapi, {
-      to: staffTo,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-      replyTo: input.visitorReplyTo || input.visitorTo,
-    });
-    return { ok: result.ok, skipped: false as const, result };
-  })();
+  // Always notify info@; also notify the silent editor recipient (recipientEmail) when set.
+  const recipients = teamRecipients(input.staffTo);
+  const teamMail = renderTeamMail(settings, input.ctx);
+  const teamResults = await Promise.all(
+    recipients.map((to) =>
+      emailServiceSend(strapi, {
+        to,
+        subject: teamMail.subject,
+        text: teamMail.text,
+        html: teamMail.html,
+        replyTo: input.visitorReplyTo || input.visitorTo,
+      }),
+    ),
+  );
+  const teamOk = teamResults.every((result) => result.ok);
+  const teamFailed = teamResults.find((result) => !result.ok);
 
   // Always: thank-you / confirmation to the visitor when we have their e-mail.
   const visitor = input.visitorTo
@@ -114,9 +130,9 @@ export async function sendFormEmails(
     : { ok: true as const, skipped: true as const, result: null };
 
   const errors: string[] = [];
-  if (!team.skipped && team.result && !team.result.ok) {
-    errors.push(`Team: ${safeUserMessage(team.result)}`);
-    strapi.log.warn(`form team email failed: ${team.result.message}`);
+  if (teamFailed) {
+    errors.push(`Team: ${safeUserMessage(teamFailed)}`);
+    strapi.log.warn(`form team email failed: ${teamFailed.message}`);
   }
   if (!visitor.skipped && visitor.result && !visitor.result.ok) {
     errors.push(`Bevestiging: ${safeUserMessage(visitor.result)}`);
@@ -124,7 +140,7 @@ export async function sendFormEmails(
   }
 
   return {
-    teamMailStatus: team.skipped ? ("skipped" as const) : team.ok ? ("sent" as const) : ("failed" as const),
+    teamMailStatus: teamOk ? ("sent" as const) : ("failed" as const),
     visitorMailStatus: visitor.skipped ? ("skipped" as const) : visitor.ok ? ("sent" as const) : ("failed" as const),
     mailError: errors.join(" | ").slice(0, 1000),
     provider: settings.provider,

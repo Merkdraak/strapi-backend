@@ -214,7 +214,7 @@ export default function EmailSettingsPage() {
                   />
                   <Field.Hint />
                 </Field.Root>
-                <Field.Root hint="Elke formulierinzending stuurt de ingevulde gegevens altijd naar info@merkdraak.nl. De bezoeker krijgt apart een bedanktmail.">
+                <Field.Root hint="Elke formulierinzending gaat altijd naar info@merkdraak.nl. In de pagebuilder kun je per formulier een extra stille ontvanger zetten (niet zichtbaar op de site). De bezoeker krijgt apart een bedanktmail.">
                   <Field.Label>Team-inbox formulieren</Field.Label>
                   <TextInput type="email" value="info@merkdraak.nl" disabled />
                   <Field.Hint />
