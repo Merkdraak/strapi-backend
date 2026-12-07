@@ -75,11 +75,18 @@ exec 8>"$BUILD_LOCK"
 echo "waiting for the image build slot"
 flock 8
 
-# Free disk before build; previous images often fill the koekje host.
-echo "pruning unused docker data"
+# Free disk only when space is tight; keep BuildKit/image cache otherwise.
+echo "checking docker disk before build"
 docker container prune -f >/dev/null
-docker image prune -af >/dev/null
-docker builder prune -af >/dev/null || true
+avail_kb="$(df -Pk / | awk 'NR==2 {print $4}')"
+if [[ "${avail_kb:-0}" -lt 4194304 ]]; then
+  echo "disk low (${avail_kb}kB free), full prune"
+  docker image prune -af >/dev/null
+  docker builder prune -af >/dev/null || true
+else
+  echo "keeping build cache (${avail_kb}kB free)"
+  docker image prune -f >/dev/null
+fi
 df -h / | tail -n 1 || true
 
 # Own builder: the frontend deploy caps the shared `merkdraak` builder at 2GB with swap disabled,

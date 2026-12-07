@@ -29,6 +29,12 @@ Een groene run eindigt met `deploy ok <short-sha>`. Rood = cms.merkdraak.nl draa
    ```
 4. `/usr/local/bin/merkdraak-strapi-deploy` is de live deploy-hook. Wijzigingen in `scripts/deploy.sh` gelden pas nadat die file daarheen is gekopieerd (eenmalig door iemand met root).
 
+## Build cache vs disk
+
+Deploys **bewaren** BuildKit/image-cache standaard (`keeping build cache` in de log), zodat volgende builds sneller zijn. Alleen als er minder dan **4 GiB** vrij is op `/`, doet de hook een full prune (`disk low, full prune`).
+
+Handmatige full prune (stap 3 hierboven) blijft nodig bij `no space left on device` of als de automatische drempel niet genoeg vrijmaakt.
+
 ## Wat je waar ziet
 
 | Repo | Push naar `main` | Zichtbaar op |
@@ -44,7 +50,7 @@ De pagebuilder in het CMS is een iframe van de frontend. Op de server moet `FRON
 2. That account has no password, no shell, and is not in the `docker` group.
 3. `sudo` allows only `/usr/local/bin/merkdraak-strapi-deploy`, with no arguments.
 4. The script runs as root, checks out `origin/main` exactly in `/opt/merkdraak-strapi`, and ignores git hooks. Local edits in that directory are discarded. The server `.env` stays.
-5. The image build waits until the frontend build is finished, then runs in a BuildKit container on both CPUs with 3 GB of memory and swap up to 5 GB. After a successful build, `docker compose up -d --no-build --force-recreate` replaces `merkdraak-strapi`. The deploy fails if the running container is not using that new image, then waits until `/_health` responds.
+5. The image build waits until the frontend build is finished (shared build lock), then runs in a BuildKit container on both CPUs with 3 GB of memory and swap up to 5 GB. Unused containers are always pruned; images/builder cache are fully pruned only when free disk on `/` is under 4 GiB. After a successful build, `docker compose up -d --no-build --force-recreate` replaces `merkdraak-strapi`. The deploy fails if the running container is not using that new image, then waits until `/_health` responds.
 6. Named volumes `strapi_data` and `strapi_uploads` and the server `.env` are not replaced.
 
 The origin URL is pinned to `https://github.com/Merkdraak/strapi-backend.git`. A second deploy waits for the lock and then replaces the container from the latest `main`.
