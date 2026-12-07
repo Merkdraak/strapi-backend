@@ -44,7 +44,8 @@ jobs:
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
             "${KOEKJE_SSH_USER}@${KOEKJE_SSH_HOST}")
 
-          # Best-effort: free disk + sync hook from last git checkout in /opt.
+          # Best-effort: sync hook from last git checkout in /opt.
+          # Disk/cache prune lives in the deploy hook (keeps BuildKit cache unless disk is low).
           "${SSH[@]}" sudo -n /bin/sh -c '
             set -e
             if [ -f /opt/merkdraak-strapi/scripts/deploy.sh ]; then
@@ -53,8 +54,6 @@ jobs:
               echo "synced strapi deploy hook from /opt"
             fi
             docker container prune -f >/dev/null || true
-            docker image prune -af >/dev/null || true
-            docker builder prune -af >/dev/null || true
             df -h / | tail -n 1
           ' || echo "pre-clean skipped (sudo restricted to deploy hook only)"
 
