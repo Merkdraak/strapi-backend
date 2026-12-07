@@ -14,7 +14,6 @@ const staleDisclaimer =
 
 export const officeContact = {
   officePhone: "+31 (0)970 102 500 20",
-  officeEmail: "mike@merkdraak.nl",
   officeAddress: "Nieuwland Parc 200, 2952 DC Alblasserdam",
   officeKvk: "42134331",
   officeBtw: "NL869875334B01",

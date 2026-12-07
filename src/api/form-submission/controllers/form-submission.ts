@@ -219,8 +219,10 @@ export default factories.createCoreController("api::form-submission.form-submiss
       },
     });
 
-    // Bedanktmail → bezoeker; teammail met formuliergegevens → altijd info@merkdraak.nl.
+    // Bedanktmail → bezoeker; teammail → info@ + optioneel editor-adres (notifyEmail / to).
+    const staffTo = clip(body.notifyEmail ?? body.to, 200);
     const mail = await sendFormEmails(strapi, {
+      staffTo,
       visitorTo: email,
       visitorReplyTo: email,
       ctx: {
